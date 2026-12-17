@@ -1,0 +1,1579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vendor Risk Auditor — Architecture &amp; Governance Motion Flow</title>
+  <style>
+    :root {
+      --bg-outer: #04070d;
+      --bg-stage: #080d1a;
+      --bg-card: rgba(13, 21, 38, 0.9);
+      --bg-card-active: rgba(18, 30, 54, 0.97);
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --cyan: #38bdf8;
+      --indigo: #818cf8;
+
+      --green-bg: #1b5e20;
+      --green-bright: #4ade80;
+      --yellow-bg: #b26a00;
+      --yellow-bright: #fbbf24;
+      --red-bg: #c62828;
+      --red-bright: #f87171;
+      --quarantine-bg: #4a0007;
+      --quarantine-bright: #fb7185;
+
+      --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: radial-gradient(circle at 50% 15%, #0d172c 0%, var(--bg-outer) 72%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow-x: auto;
+      padding: 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 16:9 Widescreen Studio Frame (1280 x 720) */
+    .studio-frame {
+      position: relative;
+      width: 1280px;
+      height: 720px;
+      flex-shrink: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% 0%, rgba(56, 189, 248, 0.09), transparent 65%),
+        radial-gradient(ellipse 60% 45% at 85% 95%, rgba(129, 140, 248, 0.07), transparent 60%),
+        var(--bg-stage);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 16px;
+      box-shadow:
+        0 30px 90px rgba(0, 0, 0, 0.78),
+        0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Subtle architectural grid */
+    .studio-frame::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.035) 1px, transparent 1px);
+      background-size: 32px 32px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* SVG Motion Layer */
+    .svg-layer {
+      position: absolute;
+      inset: 0;
+      width: 1280px;
+      height: 720px;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .pipe-base {
+      fill: none;
+      stroke: rgba(148, 163, 184, 0.18);
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .pipe-flow {
+      fill: none;
+      stroke: rgba(56, 189, 248, 0.34);
+      stroke-width: 2.5;
+      stroke-dasharray: 6 8;
+      stroke-linecap: round;
+      animation: dashFlow 1.4s linear infinite;
+    }
+
+    .pipe-active {
+      fill: none;
+      stroke: var(--cyan);
+      stroke-width: 3.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0;
+      transition: opacity 0.25s ease, stroke 0.3s ease;
+    }
+
+    .pipe-active.lit {
+      opacity: 0.95;
+    }
+
+    .rail-drop {
+      fill: none;
+      stroke: rgba(56, 189, 248, 0.28);
+      stroke-width: 1.8;
+      stroke-dasharray: 3 3;
+    }
+
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -28;
+      }
+    }
+
+    /* Header */
+    .header {
+      position: relative;
+      z-index: 5;
+      height: 74px;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      background: rgba(8, 13, 26, 0.88);
+      backdrop-filter: blur(8px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(129, 140, 248, 0.22));
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.2);
+      flex-shrink: 0;
+    }
+
+    .brand-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #f8fafc;
+    }
+
+    .repo-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--cyan);
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 2px 9px;
+      border-radius: 999px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.2s ease;
+    }
+
+    .repo-pill:hover {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--cyan);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      color: #e0f2fe;
+    }
+
+    .proof-pills {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 5px;
+      flex-wrap: wrap;
+    }
+
+    .proof-pill {
+      font-family: var(--font-mono);
+      font-size: 9.8px;
+      font-weight: 600;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      padding: 2px 8px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .proof-pill.proof-pass {
+      color: #bbf7d0;
+      background: rgba(27, 94, 32, 0.35);
+      border-color: rgba(74, 222, 128, 0.45);
+    }
+
+    .proof-pill.proof-sec {
+      color: #bae6fd;
+      background: rgba(14, 116, 144, 0.22);
+      border-color: rgba(56, 189, 248, 0.38);
+    }
+
+    /* Scenario Controls */
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .btn {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 8px;
+      padding: 7px 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      border-color: rgba(148, 163, 184, 0.5);
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    .btn .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .btn-loop.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--cyan);
+      color: var(--cyan);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.25);
+    }
+
+    .btn-loop.active .dot {
+      animation: pulseDot 1.2s ease-in-out infinite;
+    }
+
+    .btn-green.active {
+      background: rgba(27, 94, 32, 0.45);
+      border-color: var(--green-bright);
+      color: #dcfce7;
+      box-shadow: 0 0 16px rgba(74, 222, 128, 0.25);
+    }
+
+    .btn-red.active {
+      background: rgba(198, 40, 40, 0.42);
+      border-color: var(--red-bright);
+      color: #fee2e2;
+      box-shadow: 0 0 16px rgba(248, 113, 113, 0.28);
+    }
+
+    .btn-quarantine.active {
+      background: rgba(74, 0, 7, 0.72);
+      border-color: var(--quarantine-bright);
+      color: #ffe4e6;
+      box-shadow: 0 0 18px rgba(251, 113, 133, 0.32);
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.42; transform: scale(1.38); }
+    }
+
+    /* Main Pipeline Section */
+    .pipeline-section {
+      position: relative;
+      z-index: 4;
+      padding: 10px 24px 6px;
+      height: 392px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .section-kicker {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .section-kicker span.live-badge {
+      font-family: var(--font-mono);
+      color: var(--cyan);
+      letter-spacing: 0.06em;
+    }
+
+    /* Dedicated Transit Rail above the 5 cards */
+    .transit-rail {
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px;
+      margin-bottom: 6px;
+    }
+
+    .rail-label {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      color: rgba(148, 163, 184, 0.55);
+      background: rgba(8, 13, 26, 0.9);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .stages-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 16px;
+      height: 320px;
+    }
+
+    .stage-card {
+      position: relative;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 11px;
+      padding: 10px 11px 8px;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.28s ease, box-shadow 0.28s ease, transform 0.28s ease, background 0.28s ease;
+      overflow: hidden;
+    }
+
+    .stage-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 11px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      box-shadow: inset 0 0 22px rgba(56, 189, 248, 0.18);
+    }
+
+    .stage-card.active {
+      background: var(--bg-card-active);
+      border-color: var(--cyan);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.26), 0 8px 24px rgba(0, 0, 0, 0.45);
+      transform: translateY(-2px);
+      animation: stagePulse 1.5s ease-in-out infinite;
+    }
+
+    .stage-card.active::after {
+      opacity: 1;
+    }
+
+    .stage-card.completed {
+      border-color: rgba(74, 222, 128, 0.42);
+    }
+
+    .stage-card.alert-red.active,
+    .stage-card.alert-red.completed {
+      border-color: var(--red-bright);
+      box-shadow: 0 0 24px rgba(248, 113, 113, 0.28);
+    }
+
+    .stage-card.alert-quarantine.active,
+    .stage-card.alert-quarantine.completed {
+      border-color: var(--quarantine-bright);
+      box-shadow: 0 0 26px rgba(251, 113, 133, 0.34);
+    }
+
+    @keyframes stagePulse {
+      0%, 100% { box-shadow: 0 0 20px rgba(56, 189, 248, 0.24), 0 8px 22px rgba(0, 0, 0, 0.45); }
+      50% { box-shadow: 0 0 32px rgba(56, 189, 248, 0.44), 0 8px 24px rgba(0, 0, 0, 0.5); }
+    }
+
+    .stage-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .stage-num {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      padding: 1.5px 6px;
+      border-radius: 5px;
+    }
+
+    .stage-status {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 1.5px 6px;
+      border-radius: 4px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      transition: all 0.25s ease;
+    }
+
+    .stage-card.active .stage-status {
+      color: #e0f2fe;
+      background: rgba(56, 189, 248, 0.24);
+      border-color: var(--cyan);
+    }
+
+    .stage-card.completed .stage-status {
+      color: #bbf7d0;
+      background: rgba(27, 94, 32, 0.45);
+      border-color: rgba(74, 222, 128, 0.55);
+    }
+
+    .stage-card.alert-red.active .stage-status,
+    .stage-card.alert-red.completed .stage-status {
+      color: #fecaca;
+      background: rgba(198, 40, 40, 0.5);
+      border-color: var(--red-bright);
+    }
+
+    .stage-card.alert-quarantine.active .stage-status,
+    .stage-card.alert-quarantine.completed .stage-status {
+      color: #ffe4e6;
+      background: rgba(74, 0, 7, 0.85);
+      border-color: var(--quarantine-bright);
+    }
+
+    .stage-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #f8fafc;
+      line-height: 1.2;
+      margin-bottom: 2px;
+    }
+
+    .stage-module {
+      font-family: var(--font-mono);
+      font-size: 9.2px;
+      color: var(--indigo);
+      margin-bottom: 6px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .spec-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4.5px;
+      font-size: 10.3px;
+      line-height: 1.3;
+      color: #cbd5e1;
+      flex: 1;
+    }
+
+    .spec-list li {
+      position: relative;
+      padding-left: 10px;
+    }
+
+    .spec-list li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 5px;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--cyan);
+      opacity: 0.78;
+    }
+
+    .spec-list li.prod-highlight {
+      color: #e0f2fe;
+    }
+
+    .spec-list li.prod-highlight::before {
+      background: var(--green-bright);
+      opacity: 0.9;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 9.3px;
+      color: #7dd3fc;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      padding: 0 3.5px;
+      border-radius: 3.5px;
+    }
+
+    .stage-footer-chip {
+      margin-top: 6px;
+      padding-top: 5px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.15);
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* 4-Tier Traffic-Light HITL Governance Row */
+    .governance-section {
+      position: relative;
+      z-index: 4;
+      padding: 16px 24px 6px;
+      height: 194px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .gov-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      flex: 1;
+    }
+
+    .gov-card {
+      position: relative;
+      border-radius: 11px;
+      padding: 10px 12px;
+      background: rgba(11, 18, 32, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: all 0.28s ease;
+      cursor: pointer;
+    }
+
+    .gov-card:hover {
+      transform: translateY(-1px);
+    }
+
+    .gov-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .gov-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 2.5px 8px;
+      border-radius: 6px;
+      color: #ffffff;
+    }
+
+    .gov-risk {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .gov-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 4px;
+    }
+
+    .gov-details {
+      font-size: 10.2px;
+      line-height: 1.38;
+      color: #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      gap: 2.5px;
+    }
+
+    /* Tier-specific colors */
+    .gov-green { border-top: 3px solid var(--green-bg); }
+    .gov-green .gov-badge { background: var(--green-bg); border: 1px solid rgba(74, 222, 128, 0.45); }
+    .gov-green.active {
+      background: linear-gradient(180deg, rgba(27, 94, 32, 0.38) 0%, rgba(11, 18, 32, 0.96) 100%);
+      border-color: var(--green-bright);
+      box-shadow: 0 0 26px rgba(74, 222, 128, 0.32);
+    }
+
+    .gov-yellow { border-top: 3px solid var(--yellow-bg); }
+    .gov-yellow .gov-badge { background: var(--yellow-bg); border: 1px solid rgba(251, 191, 36, 0.45); }
+    .gov-yellow.active {
+      background: linear-gradient(180deg, rgba(178, 106, 0, 0.36) 0%, rgba(11, 18, 32, 0.96) 100%);
+      border-color: var(--yellow-bright);
+      box-shadow: 0 0 26px rgba(251, 191, 36, 0.3);
+    }
+
+    .gov-red { border-top: 3px solid var(--red-bg); }
+    .gov-red .gov-badge { background: var(--red-bg); border: 1px solid rgba(248, 113, 113, 0.5); }
+    .gov-red.active {
+      background: linear-gradient(180deg, rgba(198, 40, 40, 0.38) 0%, rgba(11, 18, 32, 0.96) 100%);
+      border-color: var(--red-bright);
+      box-shadow: 0 0 28px rgba(248, 113, 113, 0.36);
+    }
+
+    .gov-quarantine { border-top: 3px solid var(--quarantine-bg); }
+    .gov-quarantine .gov-badge { background: var(--quarantine-bg); border: 1px solid rgba(251, 113, 133, 0.55); }
+    .gov-quarantine.active {
+      background: linear-gradient(180deg, rgba(74, 0, 7, 0.72) 0%, rgba(11, 18, 32, 0.97) 100%);
+      border-color: var(--quarantine-bright);
+      box-shadow: 0 0 30px rgba(251, 113, 133, 0.4);
+    }
+
+    /* Live Telemetry Footer with Eye-Catching pulseGlow */
+    .telemetry-bar {
+      position: relative;
+      z-index: 5;
+      margin: 2px 24px 12px;
+      height: 46px;
+      padding: 0 14px;
+      border-radius: 10px;
+      background: rgba(10, 17, 30, 0.95);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .telemetry-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% {
+        box-shadow: 0 0 8px rgba(56, 189, 248, 0.45), inset 0 0 6px rgba(56, 189, 248, 0.16);
+        border-color: rgba(56, 189, 248, 0.55);
+      }
+      50% {
+        box-shadow: 0 0 20px rgba(56, 189, 248, 0.95), inset 0 0 12px rgba(56, 189, 248, 0.35);
+        border-color: rgba(125, 211, 252, 0.95);
+      }
+    }
+
+    @keyframes blinkIndicator {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.25; transform: scale(0.82); }
+    }
+
+    .telemetry-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      color: #e0f2fe;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.6);
+      padding: 3px 9px;
+      border-radius: 6px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      animation: pulseGlow 1.35s ease-in-out infinite;
+    }
+
+    .telemetry-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 10px var(--cyan);
+      flex-shrink: 0;
+      animation: blinkIndicator 1.05s ease-in-out infinite;
+    }
+
+    .telemetry-msg {
+      font-family: var(--font-mono);
+      font-size: 11.2px;
+      color: #e2e8f0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .telemetry-metrics {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .metric-pill {
+      font-family: var(--font-mono);
+      font-size: 10.2px;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    .metric-pill strong {
+      color: #f8fafc;
+    }
+
+    /* Floating Animated SOC2.pdf Document Packet (rides on dedicated transit rail) */
+    .doc-packet {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 10;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(9, 17, 34, 0.98);
+      border: 1.5px solid var(--cyan);
+      box-shadow:
+        0 0 20px rgba(56, 189, 248, 0.65),
+        0 4px 14px rgba(0, 0, 0, 0.7);
+      color: #f8fafc;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+      white-space: nowrap;
+    }
+
+    .doc-packet.tier-green {
+      border-color: var(--green-bright);
+      box-shadow: 0 0 22px rgba(74, 222, 128, 0.72), 0 4px 14px rgba(0, 0, 0, 0.7);
+    }
+
+    .doc-packet.tier-yellow {
+      border-color: var(--yellow-bright);
+      box-shadow: 0 0 22px rgba(251, 191, 36, 0.72), 0 4px 14px rgba(0, 0, 0, 0.7);
+    }
+
+    .doc-packet.tier-red {
+      border-color: var(--red-bright);
+      box-shadow: 0 0 22px rgba(248, 113, 113, 0.75), 0 4px 14px rgba(0, 0, 0, 0.7);
+    }
+
+    .doc-packet.tier-quarantine {
+      border-color: var(--quarantine-bright);
+      box-shadow: 0 0 24px rgba(251, 113, 133, 0.82), 0 4px 14px rgba(0, 0, 0, 0.7);
+    }
+
+    .packet-sub {
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(56, 189, 248, 0.2);
+      color: #bae6fd;
+    }
+  </style>
+</head>
+<body>
+  <div class="studio-frame" id="studioFrame">
+    <!-- SVG Glowing Pipeline Layer -->
+    <svg class="svg-layer" id="pipelineSvg" viewBox="0 0 1280 720" preserveAspectRatio="none">
+      <defs>
+        <filter id="glowCyan" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="3.5" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+        <marker id="arrowCyan" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#38bdf8" />
+        </marker>
+      </defs>
+      <g id="pipeBaseGroup"></g>
+      <g id="pipeFlowGroup"></g>
+      <g id="pipeActiveGroup" filter="url(#glowCyan)"></g>
+    </svg>
+
+    <!-- Animated SOC2.pdf Packet -->
+    <div class="doc-packet" id="docPacket">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+        <polyline points="14 2 14 8 20 8"></polyline>
+        <line x1="8" y1="13" x2="16" y2="13"></line>
+        <line x1="8" y1="17" x2="13" y2="17"></line>
+      </svg>
+      <span>SOC2.pdf</span>
+      <span class="packet-sub" id="packetBadge">RISK 1/5</span>
+    </div>
+
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="m9 12 2 2 4-4"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title-row">
+            <h1>Vendor Risk Auditor</h1>
+            <a class="repo-pill" href="https://github.com/jayzamindar/vendor-risk-auditor" target="_blank" rel="noopener noreferrer">
+              <span>github.com/jayzamindar/vendor-risk-auditor</span>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <line x1="10" y1="14" x2="21" y2="3"></line>
+              </svg>
+            </a>
+          </div>
+          <div class="proof-pills">
+            <span class="proof-pill proof-sec">0-Hallucination Deterministic Guardrails</span>
+            <span class="proof-pill proof-pass">127/127 Tests Passing (&ge;90% Branch Cov)</span>
+            <span class="proof-pill">GitHub Actions CI/CD &bull; SPDX SBOM &bull; Cosign OIDC</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="btn btn-loop active" id="btnLoop" onclick="setMode('loop')">
+          <span class="dot"></span> Auto-Demo Loop
+        </button>
+        <button class="btn btn-green" id="btnGreen" onclick="setMode('green')">
+          <span class="dot"></span> GREEN: Auto-Approve
+        </button>
+        <button class="btn btn-red" id="btnRed" onclick="setMode('red')">
+          <span class="dot"></span> RED: HITL Pause
+        </button>
+        <button class="btn btn-quarantine" id="btnQuarantine" onclick="setMode('quarantine')">
+          <span class="dot"></span> QUARANTINE: Block
+        </button>
+      </div>
+    </header>
+
+    <!-- 5 Architectural Stages -->
+    <section class="pipeline-section">
+      <div class="section-kicker">
+        <span>5-STAGE ZERO-TRUST INGESTION, GROUNDING, REASONING &amp; CRYPTO LEDGER</span>
+        <span class="live-badge" id="scenarioBanner">SCENARIO: AUTO-DEMO LOOP (GREEN → RED → QUARANTINE)</span>
+      </div>
+
+      <!-- Dedicated Packet Transit Rail (never overlaps card text) -->
+      <div class="transit-rail" id="transitRail">
+        <span class="rail-label">INGRESS TRANSIT RAIL</span>
+        <span class="rail-label">CRYPTO LEDGER EGRESS &rarr;</span>
+      </div>
+
+      <div class="stages-grid">
+        <!-- Stage 01 -->
+        <article class="stage-card" id="stage-1">
+          <div class="stage-head">
+            <span class="stage-num">STAGE 01</span>
+            <span class="stage-status" id="status-1">READY</span>
+          </div>
+          <h2 class="stage-title">Isolated PDF Sandbox</h2>
+          <div class="stage-module">ingestion/pdf_worker.py</div>
+          <ul class="spec-list">
+            <li>Disposable <code>512MB</code> <code>pypdf</code> worker</li>
+            <li>Blocks JS / XFA / Zip bombs</li>
+            <li>MCP <code>stdio</code>/<code>SSE</code> + A2A ingress</li>
+            <li><code>X-Principal-Key</code> tenancy (<code>10MB</code>/<code>30s</code>)</li>
+            <li class="prod-highlight">SHA-256 chunk fingerprinting</li>
+            <li class="prod-highlight">Non-root UID <code>10001</code> read-only container</li>
+          </ul>
+          <div class="stage-footer-chip">
+            <span>ISOLATION: SUBPROCESS</span>
+            <span>MEM &le; 512MB</span>
+          </div>
+        </article>
+
+        <!-- Stage 02 -->
+        <article class="stage-card" id="stage-2">
+          <div class="stage-head">
+            <span class="stage-num">STAGE 02</span>
+            <span class="stage-status" id="status-2">READY</span>
+          </div>
+          <h2 class="stage-title">Hybrid RAG Grounding</h2>
+          <div class="stage-module">reasoner/rag.py</div>
+          <ul class="spec-list">
+            <li>SQLite <code>FTS5</code> + <code>numpy</code> RRF (<code>k=60</code>)</li>
+            <li>Exact char-offset citations <code>&gt;=12</code> chars</li>
+            <li>Negation-window trap check</li>
+            <li><code>NFKC</code> normalize + PII/PHI redact</li>
+            <li class="prod-highlight">Cross-tenant SQL isolation (<code>WHERE tenant_id=?</code>)</li>
+            <li class="prod-highlight">Zero ungrounded claims (fail-closed)</li>
+          </ul>
+          <div class="stage-footer-chip">
+            <span>GROUNDING: DETERMINISTIC</span>
+            <span>RRF k=60</span>
+          </div>
+        </article>
+
+        <!-- Stage 03 -->
+        <article class="stage-card" id="stage-3">
+          <div class="stage-head">
+            <span class="stage-num">STAGE 03</span>
+            <span class="stage-status" id="status-3">READY</span>
+          </div>
+          <h2 class="stage-title">3-Tier AI Reasoner</h2>
+          <div class="stage-module">reasoner/client.py</div>
+          <ul class="spec-list">
+            <li>T1: Gemini 3.8 Flash High</li>
+            <li>T2: OpenRouter Qwen 32B</li>
+            <li>T3: Offline Python Rules <code>&lt;500ms</code></li>
+            <li>Frozen Pydantic v2 <code>responseSchema</code></li>
+            <li class="prod-highlight">OpenAPI 3.0 Protobuf schema sanitizer</li>
+            <li class="prod-highlight">Tenant semantic cache (cosine &ge; <code>0.96</code>)</li>
+          </ul>
+          <div class="stage-footer-chip">
+            <span>FALLBACK: T1→T2→T3</span>
+            <span>&le; 2048MB</span>
+          </div>
+        </article>
+
+        <!-- Stage 04 -->
+        <article class="stage-card" id="stage-4">
+          <div class="stage-head">
+            <span class="stage-num">STAGE 04</span>
+            <span class="stage-status" id="status-4">READY</span>
+          </div>
+          <h2 class="stage-title">Deterministic GuardrailEngine</h2>
+          <div class="stage-module">guardrails/quarantine.py</div>
+          <ul class="spec-list">
+            <li>6-Action <code>ActionType</code> Enum allowlist</li>
+            <li><code>AES-256</code> &amp; SOC2 <code>&lt;=365d</code> safety floors</li>
+            <li class="prod-highlight">0-Hallucination: overwrites LLM IAM/DLP/rollback</li>
+            <li class="prod-highlight">Mandatory SoD (<code>reviewer != requester</code>)</li>
+          </ul>
+          <div class="stage-footer-chip">
+            <span>POLICY: PYTHON FLOOR</span>
+            <span>6 ACTIONS</span>
+          </div>
+        </article>
+
+        <!-- Stage 05 -->
+        <article class="stage-card" id="stage-5">
+          <div class="stage-head">
+            <span class="stage-num">STAGE 05</span>
+            <span class="stage-status" id="status-5">READY</span>
+          </div>
+          <h2 class="stage-title">Crypto Audit Ledger</h2>
+          <div class="stage-module">ledger/store.py &amp; .github/workflows/</div>
+          <ul class="spec-list">
+            <li>Canonical JSON <code>HMAC-SHA256</code> seal</li>
+            <li><code>&lt;=300s</code> anti-replay TTL</li>
+            <li>SHA-256 hash-chained <code>decision_ledger</code> (<code>2555d</code>)</li>
+            <li class="prod-highlight">SQLite WAL MVCC + per-op <code>FileLock</code></li>
+            <li class="prod-highlight">CI/CD: <code>ruff</code> &bull; <code>mypy</code> &bull; <code>pytest</code> (127 pass) &bull; OIDC</li>
+          </ul>
+          <div class="stage-footer-chip">
+            <span>WAL: HASH-CHAINED</span>
+            <span>2555 DAYS</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Color-Coded 4-Tier Traffic-Light HITL Governance Row -->
+    <section class="governance-section">
+      <div class="section-kicker">
+        <span>4-TIER TRAFFIC-LIGHT HITL GOVERNANCE &amp; ENFORCEMENT OUTCOMES</span>
+        <span class="live-badge" id="govBanner">ACTIVE TIER: STANDBY</span>
+      </div>
+
+      <div class="gov-grid">
+        <div class="gov-card gov-green" id="gov-green" onclick="setMode('green')">
+          <div class="gov-header">
+            <span class="gov-badge">GREEN</span>
+            <span class="gov-risk">Risk 1–2</span>
+          </div>
+          <div class="gov-title">Auto-Approved</div>
+          <div class="gov-details">
+            <div>Action: <code>APPROVE_VENDOR_STANDARD</code></div>
+            <div>SOC2 &le; 365d &amp; AES-256 verified</div>
+          </div>
+        </div>
+
+        <div class="gov-card gov-yellow" id="gov-yellow" onclick="setMode('yellow')">
+          <div class="gov-header">
+            <span class="gov-badge">YELLOW</span>
+            <span class="gov-risk">Risk 2–3</span>
+          </div>
+          <div class="gov-title">Approved with Addendum</div>
+          <div class="gov-details">
+            <div>Action: <code>APPROVE_WITH_DPA_ADDENDUM</code></div>
+            <div>Auto-attaches DPA &amp; DLP controls</div>
+          </div>
+        </div>
+
+        <div class="gov-card gov-red" id="gov-red" onclick="setMode('red')">
+          <div class="gov-header">
+            <span class="gov-badge">RED</span>
+            <span class="gov-risk">Risk 3–4</span>
+          </div>
+          <div class="gov-title">HITL Pause (SoD Enforced)</div>
+          <div class="gov-details">
+            <div>Action: <code>RESTRICT_VENDOR_DATA_SCOPE</code></div>
+            <div><code>POST /v1/plans/{id}/resume</code></div>
+            <div><code>reviewer_id != requester_id</code> SoD</div>
+          </div>
+        </div>
+
+        <div class="gov-card gov-quarantine" id="gov-quarantine" onclick="setMode('quarantine')">
+          <div class="gov-header">
+            <span class="gov-badge">QUARANTINE</span>
+            <span class="gov-risk">Fail-Closed</span>
+          </div>
+          <div class="gov-title">Fail-Closed Block</div>
+          <div class="gov-details">
+            <div>Action: <code>QUARANTINE_VENDOR_ONBOARDING</code></div>
+            <div>Flag: <code>quarantined=True</code></div>
+            <div>Tamper / XFA / safety floor violation</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Telemetry Status Bar -->
+    <footer class="telemetry-bar">
+      <div class="telemetry-left">
+        <span class="telemetry-tag">
+          <span class="telemetry-dot" id="telemetryDot"></span>
+          LIVE TELEMETRY
+        </span>
+        <span class="telemetry-msg" id="telemetryMsg">Initializing Zero-Trust Vendor Risk Auditor pipeline...</span>
+      </div>
+      <div class="telemetry-metrics">
+        <span class="metric-pill">STAGE: <strong id="metricStage">01/05</strong></span>
+        <span class="metric-pill">TIER: <strong id="metricTier">GREEN</strong></span>
+        <span class="metric-pill">LATENCY: <strong id="metricLatency">184ms</strong></span>
+        <span class="metric-pill">SEAL: <strong id="metricSeal">HMAC-SHA256</strong></span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const SCENARIOS = {
+      green: {
+        name: "GREEN: Auto-Approve",
+        tierKey: "green",
+        tierLabel: "GREEN",
+        tierColor: "#4ade80",
+        packetSub: "RISK 1/5",
+        seal: "HMAC-SHA256",
+        steps: [
+          {
+            stage: 1,
+            latency: "92ms",
+            status: "VERIFIED",
+            msg: "[STAGE 01] pdf_worker.py (UID 10001, 512MB) SHA-256 fingerprinted SOC2.pdf | X-Principal-Key OK."
+          },
+          {
+            stage: 2,
+            latency: "148ms",
+            status: "GROUNDED",
+            msg: "[STAGE 02] rag.py (FTS5 + RRF k=60, WHERE tenant_id=?) matched 16 char-offset citations (>=12 chars)."
+          },
+          {
+            stage: 3,
+            latency: "312ms",
+            status: "T1 FLASH",
+            msg: "[STAGE 03] client.py T1 Gemini 3.8 Flash + OpenAPI 3.0 Protobuf sanitizer | Semantic cache miss | Risk 1.4/5."
+          },
+          {
+            stage: 4,
+            latency: "326ms",
+            status: "FLOOR PASS",
+            msg: "[STAGE 04] quarantine.py verified AES-256 & SOC2 <=365d floors -> APPROVE_VENDOR_STANDARD."
+          },
+          {
+            stage: 5,
+            latency: "341ms",
+            status: "SEALED",
+            msg: "[STAGE 05] store.py SQLite WAL MVCC + FileLock sealed HMAC-SHA256 (TTL <=300s, 2555d retention)."
+          },
+          {
+            stage: 6,
+            latency: "348ms",
+            status: "APPROVED",
+            msg: "[GOVERNANCE: GREEN] Risk 1-2 Auto-Approved -> APPROVE_VENDOR_STANDARD dispatched cleanly."
+          }
+        ]
+      },
+      yellow: {
+        name: "YELLOW: DPA Addendum",
+        tierKey: "yellow",
+        tierLabel: "YELLOW",
+        tierColor: "#fbbf24",
+        packetSub: "RISK 2.5",
+        seal: "HMAC-SHA256",
+        steps: [
+          {
+            stage: 1,
+            latency: "98ms",
+            status: "VERIFIED",
+            msg: "[STAGE 01] pdf_worker.py (UID 10001) parsed SOC2.pdf via MCP SSE | X-Principal-Key verified."
+          },
+          {
+            stage: 2,
+            latency: "162ms",
+            status: "GROUNDED",
+            msg: "[STAGE 02] rag.py (WHERE tenant_id=?) flagged 1 subprocessor clause (>=12 char offset); PII redacted."
+          },
+          {
+            stage: 3,
+            latency: "340ms",
+            status: "CACHE HIT",
+            msg: "[STAGE 03] client.py tenant semantic cache (cosine >= 0.96) + Pydantic v2 schema -> Risk 2.6/5."
+          },
+          {
+            stage: 4,
+            latency: "355ms",
+            status: "OVERWRITE",
+            msg: "[STAGE 04] quarantine.py 0-Hallucination overwrite applied IAM/DLP -> APPROVE_WITH_DPA_ADDENDUM."
+          },
+          {
+            stage: 5,
+            latency: "371ms",
+            status: "SEALED",
+            msg: "[STAGE 05] store.py WAL MVCC + FileLock appended SHA-256 hash-chained decision_ledger record."
+          },
+          {
+            stage: 6,
+            latency: "378ms",
+            status: "ADDENDUM",
+            msg: "[GOVERNANCE: YELLOW] Risk 2-3 Approved with Addendum -> APPROVE_WITH_DPA_ADDENDUM enforced."
+          }
+        ]
+      },
+      red: {
+        name: "RED: HITL Pause",
+        tierKey: "red",
+        tierLabel: "RED",
+        tierColor: "#f87171",
+        packetSub: "HITL PAUSE",
+        seal: "PENDING-SOD",
+        steps: [
+          {
+            stage: 1,
+            latency: "104ms",
+            status: "VERIFIED",
+            msg: "[STAGE 01] pdf_worker.py (512MB, UID 10001) chunk-fingerprinted SOC2.pdf | 10MB/30s cap passed."
+          },
+          {
+            stage: 2,
+            latency: "174ms",
+            status: "TRAP HIT",
+            msg: "[STAGE 02] rag.py negation-window trap detected 'not encrypted at rest for legacy cache' (>=12 chars)."
+          },
+          {
+            stage: 3,
+            latency: "428ms",
+            status: "T2 QWEN",
+            msg: "[STAGE 03] client.py T2 OpenRouter Qwen 32B fallback reasoned Risk 3.8/5 | Protobuf schema locked."
+          },
+          {
+            stage: 4,
+            latency: "442ms",
+            status: "HITL HOLD",
+            msg: "[STAGE 04] quarantine.py overwrote LLM payload -> RESTRICT_VENDOR_DATA_SCOPE | Mandatory SoD pause."
+          },
+          {
+            stage: 5,
+            latency: "459ms",
+            status: "SEALED",
+            msg: "[STAGE 05] store.py WAL MVCC sealed paused plan in decision_ledger (<=300s TTL, 2555d chain)."
+          },
+          {
+            stage: 6,
+            latency: "465ms",
+            status: "PAUSED",
+            msg: "[GOVERNANCE: RED] Risk 3-4 HITL Pause | Awaiting POST /v1/plans/{id}/resume (reviewer_id != requester_id)."
+          }
+        ]
+      },
+      quarantine: {
+        name: "QUARANTINE: Block",
+        tierKey: "quarantine",
+        tierLabel: "QUARANTINE",
+        tierColor: "#fb7185",
+        packetSub: "BLOCKED",
+        seal: "FAIL-CLOSED",
+        steps: [
+          {
+            stage: 1,
+            latency: "41ms",
+            status: "ALERT",
+            msg: "[STAGE 01] pdf_worker.py (UID 10001) trapped embedded XFA/JS stream & 412d stale SOC2 report!"
+          },
+          {
+            stage: 2,
+            latency: "68ms",
+            status: "UNGROUNDED",
+            msg: "[STAGE 02] rag.py fail-closed: rejected ungrounded claims (<12 char citation) & NFKC anomaly."
+          },
+          {
+            stage: 3,
+            latency: "112ms",
+            status: "T3 RULES",
+            msg: "[STAGE 03] client.py T3 Offline Python Rules (<500ms) forced Risk 5.0/5 within 2048MB RAM ceiling."
+          },
+          {
+            stage: 4,
+            latency: "121ms",
+            status: "BLOCKED",
+            msg: "[STAGE 04] quarantine.py SOC2 <=365d safety floor violated -> QUARANTINE_VENDOR_ONBOARDING."
+          },
+          {
+            stage: 5,
+            latency: "136ms",
+            status: "SEALED",
+            msg: "[STAGE 05] store.py FileLock + WAL MVCC sealed fail-closed quarantine event into decision_ledger."
+          },
+          {
+            stage: 6,
+            latency: "140ms",
+            status: "QUARANTINED",
+            msg: "[GOVERNANCE: QUARANTINE] Fail-Closed Block | QUARANTINE_VENDOR_ONBOARDING (quarantined=True)."
+          }
+        ]
+      }
+    };
+
+    const LOOP_ORDER = ["green", "red", "quarantine"];
+    let currentMode = "loop";
+    let loopIdx = 0;
+    let activeScenarioKey = "green";
+    let segmentStartTime = 0;
+    let currentStepIdx = 0;
+    let pauseUntil = 0;
+
+    const STEP_DURATION_MS = 1150;
+    const END_HOLD_MS = 2300;
+
+    let stageAnchors = [];
+    let govAnchors = {};
+    let railY = 114;
+
+    function computeAnchors() {
+      const frame = document.getElementById("studioFrame");
+      const frameRect = frame.getBoundingClientRect();
+      const scaleX = 1280 / frameRect.width;
+      const scaleY = 720 / frameRect.height;
+
+      const relCenter = (el) => {
+        const r = el.getBoundingClientRect();
+        return {
+          x: (r.left - frameRect.left + r.width / 2) * scaleX,
+          y: (r.top - frameRect.top + r.height / 2) * scaleY,
+          left: (r.left - frameRect.left) * scaleX,
+          right: (r.right - frameRect.left) * scaleX,
+          top: (r.top - frameRect.top) * scaleY,
+          bottom: (r.bottom - frameRect.top) * scaleY
+        };
+      };
+
+      const railRect = relCenter(document.getElementById("transitRail"));
+      railY = railRect.y;
+
+      stageAnchors = [1, 2, 3, 4, 5].map((i) => relCenter(document.getElementById(`stage-${i}`)));
+      govAnchors = {
+        green: relCenter(document.getElementById("gov-green")),
+        yellow: relCenter(document.getElementById("gov-yellow")),
+        red: relCenter(document.getElementById("gov-red")),
+        quarantine: relCenter(document.getElementById("gov-quarantine"))
+      };
+
+      drawPipelines();
+    }
+
+    function makeGovPath(tierKey) {
+      const s5 = stageAnchors[4];
+      const g = govAnchors[tierKey];
+      const startX = s5.x;
+      const startY = s5.bottom;
+      const midY = startY + (g.top - startY) * 0.56;
+      return `M ${startX.toFixed(1)} ${startY.toFixed(1)} L ${startX.toFixed(1)} ${midY.toFixed(1)} L ${g.x.toFixed(1)} ${midY.toFixed(1)} L ${g.x.toFixed(1)} ${g.top.toFixed(1)}`;
+    }
+
+    function drawPipelines() {
+      const baseGroup = document.getElementById("pipeBaseGroup");
+      const flowGroup = document.getElementById("pipeFlowGroup");
+      const activeGroup = document.getElementById("pipeActiveGroup");
+
+      baseGroup.innerHTML = "";
+      flowGroup.innerHTML = "";
+      activeGroup.innerHTML = "";
+
+      const addPath = (parent, d, cls, id = "", stroke = "") => {
+        const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        p.setAttribute("d", d);
+        p.setAttribute("class", cls);
+        if (id) p.setAttribute("id", id);
+        if (stroke) p.style.stroke = stroke;
+        parent.appendChild(p);
+        return p;
+      };
+
+      // Dedicated Transit Rail segments above the 5 stage cards
+      for (let i = 0; i < 4; i++) {
+        const a = stageAnchors[i];
+        const b = stageAnchors[i + 1];
+        const dRail = `M ${a.x.toFixed(1)} ${railY.toFixed(1)} L ${b.x.toFixed(1)} ${railY.toFixed(1)}`;
+        addPath(baseGroup, dRail, "pipe-base");
+        addPath(flowGroup, dRail, "pipe-flow");
+        addPath(activeGroup, dRail, "pipe-active", `pipe-rail-${i + 1}`);
+      }
+
+      // Vertical drop-pins from transit rail into each Stage card top
+      stageAnchors.forEach((a) => {
+        const dPin = `M ${a.x.toFixed(1)} ${railY.toFixed(1)} L ${a.x.toFixed(1)} ${a.top.toFixed(1)}`;
+        addPath(baseGroup, dPin, "rail-drop");
+      });
+
+      // Stage 1 -> 2 -> 3 -> 4 -> 5 horizontal connectors between cards
+      for (let i = 0; i < 4; i++) {
+        const a = stageAnchors[i];
+        const b = stageAnchors[i + 1];
+        const y = a.y;
+        const d = `M ${a.right.toFixed(1)} ${y.toFixed(1)} L ${b.left.toFixed(1)} ${y.toFixed(1)}`;
+        addPath(baseGroup, d, "pipe-base");
+        addPath(flowGroup, d, "pipe-flow");
+        const act = addPath(activeGroup, d, "pipe-active", `pipe-stage-${i + 1}`);
+        act.setAttribute("marker-end", "url(#arrowCyan)");
+      }
+
+      // Stage 5 -> 4 Governance Tiers
+      ["green", "yellow", "red", "quarantine"].forEach((tier) => {
+        const d = makeGovPath(tier);
+        addPath(baseGroup, d, "pipe-base");
+        addPath(flowGroup, d, "pipe-flow");
+        addPath(activeGroup, d, "pipe-active", `pipe-gov-${tier}`);
+      });
+    }
+
+    function getPacketPosition(stepIdx, t) {
+      // Steps 0..3: glide cleanly along the dedicated Transit Rail above the cards (never overlaps card text)
+      if (stepIdx < 4) {
+        const a = stageAnchors[stepIdx];
+        const b = stageAnchors[stepIdx + 1];
+        const x = a.x + (b.x - a.x) * easeInOut(t);
+        return { x, y: railY };
+      }
+
+      const s5 = stageAnchors[4];
+      const gutterX = s5.right + 10; // Clean right-edge margin outside Stage 05
+
+      // Step 4: glide to right-edge egress on the Transit Rail
+      if (stepIdx === 4) {
+        const x = s5.x + (gutterX - s5.x) * easeInOut(t);
+        return { x, y: railY };
+      }
+
+      // Step 5: drop down the right-edge gutter (never crossing Stage 05 text) into the inter-row channel, then to target Governance card
+      const g = govAnchors[activeScenarioKey];
+      const channelY = s5.bottom + (g.top - s5.bottom) * 0.56;
+      const p = easeInOut(t);
+
+      if (p < 0.42) {
+        const k = p / 0.42;
+        return { x: gutterX, y: railY + (channelY - railY) * k };
+      } else if (p < 0.85) {
+        const k = (p - 0.42) / 0.43;
+        return { x: gutterX + (g.x - gutterX) * k, y: channelY };
+      } else {
+        const k = (p - 0.85) / 0.15;
+        return { x: g.x, y: channelY + (g.top - channelY) * k };
+      }
+    }
+
+    function easeInOut(t) {
+      return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    }
+
+    function updateVisualState(stepIdx) {
+      const scenario = SCENARIOS[activeScenarioKey];
+      const step = scenario.steps[stepIdx];
+
+      for (let i = 1; i <= 5; i++) {
+        const card = document.getElementById(`stage-${i}`);
+        const statusEl = document.getElementById(`status-${i}`);
+        card.classList.remove("active", "completed", "alert-red", "alert-quarantine");
+
+        if (activeScenarioKey === "red" && i >= 4) card.classList.add("alert-red");
+        if (activeScenarioKey === "quarantine") card.classList.add("alert-quarantine");
+
+        if (i < step.stage) {
+          card.classList.add("completed");
+          statusEl.textContent = scenario.steps[i - 1].status;
+        } else if (i === step.stage) {
+          card.classList.add("active");
+          statusEl.textContent = step.status;
+        } else {
+          statusEl.textContent = "QUEUED";
+        }
+      }
+
+      for (let i = 1; i <= 4; i++) {
+        const pStage = document.getElementById(`pipe-stage-${i}`);
+        const pRail = document.getElementById(`pipe-rail-${i}`);
+        const lit = step.stage > i;
+        if (pStage) {
+          pStage.classList.toggle("lit", lit);
+          pStage.style.stroke = scenario.tierColor;
+        }
+        if (pRail) {
+          pRail.classList.toggle("lit", lit);
+          pRail.style.stroke = scenario.tierColor;
+        }
+      }
+
+      ["green", "yellow", "red", "quarantine"].forEach((tier) => {
+        const gp = document.getElementById(`pipe-gov-${tier}`);
+        const gCard = document.getElementById(`gov-${tier}`);
+        const isTarget = tier === activeScenarioKey && stepIdx >= 5;
+        if (gp) {
+          gp.classList.toggle("lit", isTarget);
+          gp.style.stroke = scenario.tierColor;
+        }
+        gCard.classList.toggle("active", isTarget);
+      });
+
+      const packet = document.getElementById("docPacket");
+      packet.className = `doc-packet tier-${scenario.tierKey}`;
+      document.getElementById("packetBadge").textContent = scenario.packetSub;
+
+      document.getElementById("telemetryMsg").textContent = step.msg;
+      document.getElementById("metricStage").textContent = step.stage <= 5 ? `0${step.stage}/05` : "GOV";
+      document.getElementById("metricTier").textContent = scenario.tierLabel;
+      document.getElementById("metricTier").style.color = scenario.tierColor;
+      document.getElementById("metricLatency").textContent = step.latency;
+      document.getElementById("metricSeal").textContent = scenario.seal;
+      document.getElementById("telemetryDot").style.background = scenario.tierColor;
+      document.getElementById("telemetryDot").style.boxShadow = `0 0 10px ${scenario.tierColor}`;
+
+      document.getElementById("govBanner").textContent =
+        stepIdx >= 5 ? `ACTIVE TIER: ${scenario.tierLabel} (${scenario.name})` : `ROUTING TO: ${scenario.tierLabel}`;
+    }
+
+    function startScenario(key) {
+      activeScenarioKey = key;
+      currentStepIdx = 0;
+      segmentStartTime = performance.now();
+      pauseUntil = 0;
+      updateVisualState(0);
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+
+      document.getElementById("btnLoop").classList.toggle("active", mode === "loop");
+      document.getElementById("btnGreen").classList.toggle("active", mode === "green");
+      document.getElementById("btnRed").classList.toggle("active", mode === "red");
+      document.getElementById("btnQuarantine").classList.toggle("active", mode === "quarantine");
+
+      const banner = document.getElementById("scenarioBanner");
+      if (mode === "loop") {
+        banner.textContent = "SCENARIO: AUTO-DEMO LOOP (GREEN → RED → QUARANTINE)";
+        loopIdx = 0;
+        startScenario(LOOP_ORDER[loopIdx]);
+      } else {
+        banner.textContent = `SCENARIO: ${SCENARIOS[mode].name.toUpperCase()}`;
+        startScenario(mode);
+      }
+    }
+
+    function tick(now) {
+      if (stageAnchors.length === 5) {
+        if (pauseUntil > 0) {
+          if (now >= pauseUntil) {
+            if (currentMode === "loop") {
+              loopIdx = (loopIdx + 1) % LOOP_ORDER.length;
+              startScenario(LOOP_ORDER[loopIdx]);
+            } else {
+              startScenario(currentMode);
+            }
+          }
+        } else {
+          const elapsed = now - segmentStartTime;
+          const t = Math.min(1, elapsed / STEP_DURATION_MS);
+          const pos = getPacketPosition(currentStepIdx, t);
+
+          const packet = document.getElementById("docPacket");
+          packet.style.left = `${pos.x.toFixed(1)}px`;
+          packet.style.top = `${pos.y.toFixed(1)}px`;
+
+          if (elapsed >= STEP_DURATION_MS) {
+            if (currentStepIdx < 5) {
+              currentStepIdx++;
+              segmentStartTime = now;
+              updateVisualState(currentStepIdx);
+            } else {
+              pauseUntil = now + END_HOLD_MS;
+            }
+          }
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    window.addEventListener("load", () => {
+      computeAnchors();
+      setMode("loop");
+      requestAnimationFrame(tick);
+    });
+
+    window.addEventListener("resize", () => {
+      computeAnchors();
+    });
+  </script>
+</body>
+</html>
