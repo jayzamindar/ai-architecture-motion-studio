@@ -243,22 +243,22 @@
     .controls {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
     }
 
     .btn {
       font-family: var(--font-sans);
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 600;
       color: #cbd5e1;
       background: rgba(15, 23, 42, 0.9);
       border: 1px solid rgba(148, 163, 184, 0.25);
       border-radius: 8px;
-      padding: 7px 10px;
+      padding: 6px 9px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       transition: all 0.2s ease;
       white-space: nowrap;
     }
@@ -292,6 +292,13 @@
       border-color: var(--green-bright);
       color: #dcfce7;
       box-shadow: 0 0 16px rgba(74, 222, 128, 0.25);
+    }
+
+    .btn-yellow.active {
+      background: #b26a00;
+      border-color: #fbc02d;
+      color: #fde047;
+      box-shadow: 0 0 16px rgba(251, 192, 45, 0.28);
     }
 
     .btn-red.active {
@@ -407,6 +414,12 @@
       border-color: rgba(74, 222, 128, 0.42);
     }
 
+    .stage-card.alert-yellow.active,
+    .stage-card.alert-yellow.completed {
+      border-color: #fbc02d;
+      box-shadow: 0 0 24px rgba(251, 192, 45, 0.28);
+    }
+
     .stage-card.alert-red.active,
     .stage-card.alert-red.completed {
       border-color: var(--red-bright);
@@ -466,6 +479,13 @@
       color: #bbf7d0;
       background: rgba(27, 94, 32, 0.45);
       border-color: rgba(74, 222, 128, 0.55);
+    }
+
+    .stage-card.alert-yellow.active .stage-status,
+    .stage-card.alert-yellow.completed .stage-status {
+      color: #fde047;
+      background: rgba(178, 106, 0, 0.55);
+      border-color: #fbc02d;
     }
 
     .stage-card.alert-red.active .stage-status,
@@ -890,6 +910,9 @@
         <button class="btn btn-green" id="btnGreen" onclick="setMode('green')">
           <span class="dot"></span> GREEN: Auto-Approve
         </button>
+        <button class="btn btn-yellow" id="btn-yellow" onclick="setMode('yellow')">
+          <span class="dot"></span> YELLOW: Addendum
+        </button>
         <button class="btn btn-red" id="btnRed" onclick="setMode('red')">
           <span class="dot"></span> RED: HITL Pause
         </button>
@@ -903,7 +926,7 @@
     <section class="pipeline-section">
       <div class="section-kicker">
         <span>5-STAGE ZERO-TRUST INGESTION, GROUNDING, REASONING &amp; CRYPTO LEDGER</span>
-        <span class="live-badge" id="scenarioBanner">SCENARIO: AUTO-DEMO LOOP (GREEN → RED → QUARANTINE)</span>
+        <span class="live-badge" id="scenarioBanner">SCENARIO: AUTO-DEMO LOOP (GREEN → YELLOW → RED → QUARANTINE)</span>
       </div>
 
       <!-- Dedicated Packet Transit Rail (never overlaps card text) -->
@@ -1288,7 +1311,7 @@
       }
     };
 
-    const LOOP_ORDER = ["green", "red", "quarantine"];
+    const LOOP_ORDER = ["green", "yellow", "red", "quarantine"];
     let currentMode = "loop";
     let loopIdx = 0;
     let activeScenarioKey = "green";
@@ -1446,8 +1469,9 @@
       for (let i = 1; i <= 5; i++) {
         const card = document.getElementById(`stage-${i}`);
         const statusEl = document.getElementById(`status-${i}`);
-        card.classList.remove("active", "completed", "alert-red", "alert-quarantine");
+        card.classList.remove("active", "completed", "alert-yellow", "alert-red", "alert-quarantine");
 
+        if (activeScenarioKey === "yellow" && i >= 4) card.classList.add("alert-yellow");
         if (activeScenarioKey === "red" && i >= 4) card.classList.add("alert-red");
         if (activeScenarioKey === "quarantine") card.classList.add("alert-quarantine");
 
@@ -1517,12 +1541,13 @@
 
       document.getElementById("btnLoop").classList.toggle("active", mode === "loop");
       document.getElementById("btnGreen").classList.toggle("active", mode === "green");
+      document.getElementById("btn-yellow").classList.toggle("active", mode === "yellow");
       document.getElementById("btnRed").classList.toggle("active", mode === "red");
       document.getElementById("btnQuarantine").classList.toggle("active", mode === "quarantine");
 
       const banner = document.getElementById("scenarioBanner");
       if (mode === "loop") {
-        banner.textContent = "SCENARIO: AUTO-DEMO LOOP (GREEN → RED → QUARANTINE)";
+        banner.textContent = "SCENARIO: AUTO-DEMO LOOP (GREEN → YELLOW → RED → QUARANTINE)";
         loopIdx = 0;
         startScenario(LOOP_ORDER[loopIdx]);
       } else {
